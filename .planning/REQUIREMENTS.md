@@ -14,10 +14,10 @@
 
 ### Call Management
 
-- [ ] **CALL-01**: Hệ thống có thể thực hiện cuộc gọi đến bất kỳ endpoint SIP nào
-- [ ] **CALL-02**: Xử lý các trạng thái cuộc gọi (thành công/thất bại/bận/không nghe máy)
-- [ ] **CALL-03**: Hỗ trợ timeout và retry logic cơ bản
-- [ ] **CALL-04**: Logging đầy đủ thông tin cuộc gọi
+- [x] **CALL-01**: Hệ thống có thể thực hiện cuộc gọi đến bất kỳ endpoint SIP nào
+- [x] **CALL-02**: Xử lý các trạng thái cuộc gọi (thành công/thất bại/bận/không nghe máy)
+- [x] **CALL-03**: Hỗ trợ timeout và retry logic cơ bản
+- [x] **CALL-04**: Logging đầy đủ thông tin cuộc gọi
 
 ### IVR Playback
 
@@ -28,10 +28,10 @@
 
 ### SEMS Integration
 
-- [ ] **SEMS-01**: Tích hợp với SEMS core để xử lý media
+- [x] **SEMS-01**: Tích hợp với SEMS core để xử lý media
 - [ ] **SEMS-02**: Sử dụng module ivr hoặc dsm của SEMS cho logic IVR
-- [ ] **SEMS-03**: Cấu hình app_mapping cho ứng dụng custom
-- [ ] **SEMS-04**: Xử lý lỗi khi SEMS không khả dụng
+- [x] **SEMS-03**: Cấu hình app_mapping cho ứng dụng custom
+- [x] **SEMS-04**: Xử lý lỗi khi SEMS không khả dụng
 
 ### Monitoring
 
