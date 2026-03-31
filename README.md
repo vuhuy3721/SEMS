@@ -260,6 +260,17 @@ ctest -V
 sudo make install
 ```
 
+## Project Completed: SEMS Notification System
+
+This repository now contains a complete **Hệ thống Thông báo Tư vấn Gói cước sử dụng SEMS** (Package Counseling Notification System using SEMS) with 4 interconnected phases:
+
+1. **API Layer** - REST API server to receive trigger requests for calls  
+2. **SEMS Integration** - Core integration with SEMS for outbound call initiation
+3. **IVR System** - Interactive Voice Response for playing audio content during calls
+4. **Monitoring & Logging** - Comprehensive system monitoring and logging
+
+For complete project details, see FINAL-SUMMARY.md
+
 ## Build Options
 
 ### Feature Flags (`SEMS_USE_*`)
