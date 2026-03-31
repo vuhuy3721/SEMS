@@ -21,15 +21,15 @@
 
 ### IVR Playback
 
-- [ ] **IVR-01**: Hệ thống có thể phát file audio IVR từ thư mục local
-- [ ] **IVR-02**: Hỗ trợ định dạng WAV và MP3 cho file audio
-- [ ] **IVR-03**: Có cơ chế fallback nếu file audio không tồn tại
-- [ ] **IVR-04**: Cấu hình đường dẫn file audio qua config
+- [x] **IVR-01**: Hệ thống có thể phát file audio IVR từ thư mục local
+- [x] **IVR-02**: Hỗ trợ định dạng WAV và MP3 cho file audio
+- [x] **IVR-03**: Có cơ chế fallback nếu file audio không tồn tại
+- [x] **IVR-04**: Cấu hình đường dẫn file audio qua config
 
 ### SEMS Integration
 
 - [x] **SEMS-01**: Tích hợp với SEMS core để xử lý media
-- [ ] **SEMS-02**: Sử dụng module ivr hoặc dsm của SEMS cho logic IVR
+- [x] **SEMS-02**: Sử dụng module ivr hoặc dsm của SEMS cho logic IVR
 - [x] **SEMS-03**: Cấu hình app_mapping cho ứng dụng custom
 - [x] **SEMS-04**: Xử lý lỗi khi SEMS không khả dụng
 
@@ -66,22 +66,22 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| API-01 | Phase 1 | Pending |
-| API-02 | Phase 1 | Pending |
-| API-03 | Phase 1 | Pending |
-| API-04 | Phase 1 | Pending |
-| CALL-01 | Phase 2 | In Progress |
-| CALL-02 | Phase 2 | In Progress |
-| CALL-03 | Phase 2 | In Progress |
-| CALL-04 | Phase 2 | In Progress |
-| IVR-01 | Phase 3 | In Progress |
-| IVR-02 | Phase 3 | In Progress |
-| IVR-03 | Phase 3 | In Progress |
-| IVR-04 | Phase 3 | In Progress |
-| SEMS-01 | Phase 2 | In Progress |
-| SEMS-02 | Phase 3 | In Progress |
-| SEMS-03 | Phase 2 | In Progress |
-| SEMS-04 | Phase 2 | In Progress |
+| API-01 | Phase 1 | Complete |
+| API-02 | Phase 1 | Complete |
+| API-03 | Phase 1 | Complete |
+| API-04 | Phase 1 | Complete |
+| CALL-01 | Phase 2 | Complete |
+| CALL-02 | Phase 2 | Complete |
+| CALL-03 | Phase 2 | Complete |
+| CALL-04 | Phase 2 | Complete |
+| IVR-01 | Phase 3 | Complete |
+| IVR-02 | Phase 3 | Complete |
+| IVR-03 | Phase 3 | Complete |
+| IVR-04 | Phase 3 | Complete |
+| SEMS-01 | Phase 2 | Complete |
+| SEMS-02 | Phase 3 | Complete |
+| SEMS-03 | Phase 2 | Complete |
+| SEMS-04 | Phase 2 | Complete |
 | MON-01 | Phase 4 | Pending |
 | MON-02 | Phase 4 | Pending |
 | MON-03 | Phase 4 | Pending |
