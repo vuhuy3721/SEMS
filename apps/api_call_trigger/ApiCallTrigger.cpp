@@ -33,6 +33,7 @@
 #include "AmMediaProcessor.h"
 #include "sems.h"
 #include "log.h"
+#include "IVRHandler.h"
 #include <dirent.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -49,7 +50,8 @@ ApiCallTrigger* ApiCallTrigger::_instance = 0;
 
 ApiCallTriggerSession::ApiCallTriggerSession(const string& dest_party, const string& dest_uri, const string& queue_filepath)
     : dest_party(dest_party), dest_uri(dest_uri), queue_filepath(queue_filepath), 
-      retry_count(0), max_retries(3), call_timeout_sec(30), timer_running(false)
+      ivr_audio_file(""), retry_count(0), max_retries(3), call_timeout_sec(30), 
+      timer_running(false), ivr_handler(nullptr)
 {
     DBG("ApiCallTriggerSession created for destination: %s\n", dest_uri.c_str());
     set_sip_relay_only(false);
@@ -65,6 +67,48 @@ void ApiCallTriggerSession::initializeSettings(int timeout_sec, int max_retries)
 ApiCallTriggerSession::~ApiCallTriggerSession()
 {
     DBG("ApiCallTriggerSession destroyed\n");
+    
+    // Clean up IVR handler if it exists
+    if (ivr_handler) {
+        delete ivr_handler;
+        ivr_handler = nullptr;
+    }
+}
+
+void ApiCallTriggerSession::setIvrAudioFile(const string& audio_file)
+{
+    ivr_audio_file = audio_file;
+    DBG("IVR audio file set to: %s\n", audio_file.c_str());
+}
+
+string ApiCallTriggerSession::getIvrAudioFile() const
+{
+    return ivr_audio_file;
+}
+
+int ApiCallTriggerSession::initializeIvrHandler()
+{
+    // Create IVR handler instance
+    if (!ivr_handler) {
+        ivr_handler = new IVRHandler();
+        
+        // Initialize the IVR handler with configuration
+        string config_file = AmConfig::ModConfigPath + string("ivr_system.conf");
+        if (ivr_handler->initialize(config_file) != 0) {
+            ERROR("Failed to initialize IVR handler with config: %s\n", config_file.c_str());
+            // Try with a default config path
+            if (ivr_handler->initialize("./etc/ivr_system.conf") != 0) {
+                ERROR("Failed to initialize IVR handler with default config\n");
+                delete ivr_handler;
+                ivr_handler = nullptr;
+                return -1;
+            }
+        }
+        
+        DBG("IVR handler initialized successfully\n");
+    }
+    
+    return 0;
 }
 
 void ApiCallTriggerSession::onInvite(const AmSipRequest& req)
@@ -79,6 +123,11 @@ void ApiCallTriggerSession::onSessionStart()
 {
     DBG("ApiCallTriggerSession::onSessionStart called\n");
     AmB2BCallerSession::onSessionStart();
+    
+    // Initialize IVR handler if not already done
+    if (initializeIvrHandler() != 0) {
+        DBG("Could not initialize IVR handler, continuing without IVR\n");
+    }
     
     // Connect to the destination
     connectCallee(dest_party, dest_uri);
@@ -101,6 +150,24 @@ void ApiCallTriggerSession::onInvite2xx(const AmSipReply& reply)
     DBG("ApiCallTriggerSession::onInvite2xx - Call connected successfully\n");
     INFO("Outbound call connected successfully to: %s\n", dest_uri.c_str());
     AmB2BCallerSession::onInvite2xx(reply);
+    
+    // Play IVR audio if configured
+    if (ivr_handler && !ivr_audio_file.empty()) {
+        DBG("Attempting to play IVR audio file: %s\n", ivr_audio_file.c_str());
+        if (ivr_handler->playAudioWithFallback(this, ivr_audio_file) != 0) {
+            WARN("Could not play IVR audio file: %s, continuing call without IVR\n", ivr_audio_file.c_str());
+        }
+    } else if (ivr_handler) {
+        // If there's no specific IVR file for this call, try to play a default if configured
+        DBG("No specific IVR file for this call, checking for default\n");
+        string default_file = ivr_handler->getDefaultAudioFile();
+        if (!default_file.empty()) {
+            DBG("Attempting to play default IVR audio file: %s\n", default_file.c_str());
+            if (ivr_handler->playAudioWithFallback(this, default_file) != 0) {
+                WARN("Could not play default IVR audio file: %s\n", default_file.c_str());
+            }
+        }
+    }
     
     // Mark the queue file as processed on successful connection
     if (!queue_filepath.empty()) {
@@ -412,10 +479,24 @@ void ApiCallTrigger::processQueueFile(const string& filepath)
             return;
         }
         
+        // Extract IVR audio file information from the JSON if present
+        string ivr_audio_file = "";
+        if (args.hasMember("ivr_audio_file")) {
+            ivr_audio_file = args["ivr_audio_file"].asCStr();
+        } else if (args.hasMember("audio_file")) {
+            ivr_audio_file = args["audio_file"].asCStr();
+        }
+        
         // Create a new session to initiate the call
         string session_id = AmSession::getNewId();
         
         ApiCallTriggerSession* session = new ApiCallTriggerSession(dest_party, dest_uri, filepath);
+        
+        // Set IVR audio file if specified
+        if (!ivr_audio_file.empty()) {
+            session->setIvrAudioFile(ivr_audio_file);
+            DBG("IVR audio file set for session: %s\n", ivr_audio_file.c_str());
+        }
         
         // Set timeout and retry settings from module config
         AmConfigReader cfg;

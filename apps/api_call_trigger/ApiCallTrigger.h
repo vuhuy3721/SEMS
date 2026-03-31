@@ -17,6 +17,9 @@
 #include <fstream>
 #include <streambuf>
 
+// Forward declaration to avoid circular dependencies
+class IVRHandler;
+
 using std::string;
 
 /**
@@ -37,6 +40,7 @@ private:
     string dest_uri;
     string dest_party;
     string queue_filepath; // Path to the queue file being processed
+    string ivr_audio_file; // Path to IVR audio file to be played during the call
     int retry_count;
     int max_retries;
     int call_timeout_sec;
@@ -45,12 +49,24 @@ private:
     // Timer ID for call timeout
     static const int CALL_TIMEOUT_TIMER = 1;
     
+private:
+    IVRHandler* ivr_handler; // IVR handler for audio playback
+    
 public:
     ApiCallTriggerSession(const string& dest_party, const string& dest_uri, const string& queue_filepath);
     ~ApiCallTriggerSession();
 
     // Initialize with timeout and retry settings
     void initializeSettings(int timeout_sec, int max_retries);
+    
+    // Set IVR audio file path
+    void setIvrAudioFile(const string& audio_file);
+    
+    // Get IVR audio file path
+    string getIvrAudioFile() const;
+    
+    // Initialize IVR handler
+    int initializeIvrHandler();
     
     // Overridden methods
     void onInvite(const AmSipRequest& req);
