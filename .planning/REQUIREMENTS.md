@@ -35,9 +35,9 @@
 
 ### Monitoring
 
-- [ ] **MON-01**: Logging cơ bản cho debugging và monitoring
-- [ ] **MON-02**: Theo dõi số lượng cuộc gọi thành công/thất bại
-- [ ] **MON-03**: Health check endpoint cho hệ thống
+- [x] **MON-01**: Logging cơ bản cho debugging và monitoring
+- [x] **MON-02**: Theo dõi số lượng cuộc gọi thành công/thất bại
+- [x] **MON-03**: Health check endpoint cho hệ thống
 
 ## v2 Requirements
 
@@ -82,9 +82,9 @@
 | SEMS-02 | Phase 3 | Complete |
 | SEMS-03 | Phase 2 | Complete |
 | SEMS-04 | Phase 2 | Complete |
-| MON-01 | Phase 4 | Pending |
-| MON-02 | Phase 4 | Pending |
-| MON-03 | Phase 4 | Pending |
+| MON-01 | Phase 4 | Complete |
+| MON-02 | Phase 4 | Complete |
+| MON-03 | Phase 4 | Complete |
 
 **Coverage:**
 - v1 requirements: 19 total

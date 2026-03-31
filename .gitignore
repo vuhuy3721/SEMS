@@ -40,3 +40,5 @@ apps/monitoring/tools/vendor/
 apps/monitoring/tools/.cargo/
 apps/monitoring/tools/Cargo.lock
 .opencode/
+.venv/
+sems_api_queue/

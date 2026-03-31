@@ -23,6 +23,8 @@
 - Phone number validation rejects invalid formats
 - Health endpoint returns 200 OK
 - All endpoints return appropriate HTTP status codes
+- Proper error handling for invalid JSON (returns 400 instead of 500)
+- Authentication can be enabled/disabled dynamically for testing
 
 ## Notable deviations
 - Used Flask instead of other frameworks for simplicity and compatibility with existing SEMS Python patterns

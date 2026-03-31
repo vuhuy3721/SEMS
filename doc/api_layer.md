@@ -39,7 +39,7 @@ auth_enabled = true
 auth_token = your_secret_token_here
 
 # Queue directory path for storing call requests
-queue_path = /var/spool/sems/api_queue
+queue_path = ./sems_api_queue
 ```
 
 ## API Endpoints

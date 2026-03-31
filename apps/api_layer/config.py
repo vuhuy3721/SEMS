@@ -13,6 +13,8 @@ class Config:
         self.config_file = config_file or '/etc/sems/api_layer.conf'
         self.parser = ConfigParser()
         self._load_config()
+        # Store the auth state separately to allow mutation during tests
+        self._auth_enabled = self.parser.getboolean('api', 'auth_enabled', fallback=True)
     
     def _load_config(self):
         """Load configuration from file"""
@@ -29,7 +31,7 @@ class Config:
         self.parser.set('api', 'api_port', '8080')
         self.parser.set('api', 'auth_enabled', 'true')
         self.parser.set('api', 'auth_token', 'secret_token')
-        self.parser.set('api', 'queue_path', '/var/spool/sems/api_queue')
+        self.parser.set('api', 'queue_path', './sems_api_queue')
     
     @property
     def api_port(self):
@@ -39,7 +41,12 @@ class Config:
     @property
     def auth_enabled(self):
         """Check if authentication is enabled"""
-        return self.parser.getboolean('api', 'auth_enabled', fallback=True)
+        return self._auth_enabled
+    
+    @auth_enabled.setter
+    def auth_enabled(self, value):
+        """Set authentication enabled/disabled (for testing)"""
+        self._auth_enabled = bool(value)
     
     @property
     def auth_token(self):
@@ -49,7 +56,7 @@ class Config:
     @property
     def queue_path(self):
         """Get queue path"""
-        return self.parser.get('api', 'queue_path', fallback='/var/spool/sems/api_queue')
+        return self.parser.get('api', 'queue_path', fallback='./sems_api_queue')
 
 
 def load_config(config_file=None):
