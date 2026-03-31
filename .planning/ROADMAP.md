@@ -26,6 +26,13 @@
 3. Trả về HTTP response với status code và message phù hợp
 4. Request hợp lệ được queue để xử lý bởi hệ thống SEMS
 
+**Plans:** 3 plans
+
+Plans:
+- [ ] 01-01-PLAN.md — Create REST API server with Flask
+- [ ] 01-02-PLAN.md — Implement request queuing mechanism  
+- [ ] 01-03-PLAN.md — Create tests and documentation
+
 **UI hint:** no
 
 ### Phase 2: SEMS Integration  
