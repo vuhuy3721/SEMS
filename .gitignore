@@ -23,7 +23,7 @@ apps/rtmp/librtmp/librtmp.so.0
 build/
 cmake_install.cmake
 core.*
-core/etc/*.conf
+
 core/etc/*.template
 core/plug-in/silk/SILK_SDK_*
 cscope.files
@@ -39,3 +39,4 @@ apps/monitoring/tools/target/
 apps/monitoring/tools/vendor/
 apps/monitoring/tools/.cargo/
 apps/monitoring/tools/Cargo.lock
+.opencode/
