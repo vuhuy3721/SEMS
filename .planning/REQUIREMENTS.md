@@ -74,12 +74,12 @@
 | CALL-02 | Phase 2 | In Progress |
 | CALL-03 | Phase 2 | In Progress |
 | CALL-04 | Phase 2 | In Progress |
-| IVR-01 | Phase 3 | Pending |
-| IVR-02 | Phase 3 | Pending |
-| IVR-03 | Phase 3 | Pending |
-| IVR-04 | Phase 3 | Pending |
+| IVR-01 | Phase 3 | In Progress |
+| IVR-02 | Phase 3 | In Progress |
+| IVR-03 | Phase 3 | In Progress |
+| IVR-04 | Phase 3 | In Progress |
 | SEMS-01 | Phase 2 | In Progress |
-| SEMS-02 | Phase 3 | Pending |
+| SEMS-02 | Phase 3 | In Progress |
 | SEMS-03 | Phase 2 | In Progress |
 | SEMS-04 | Phase 2 | In Progress |
 | MON-01 | Phase 4 | Pending |

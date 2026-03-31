@@ -62,6 +62,14 @@ Plans:
 3. Nếu file audio không tồn tại, hệ thống có cơ chế fallback (phát message mặc định hoặc log error)
 4. Đường dẫn file audio có thể được cấu hình trong file config mà không cần recompile
 
+**Plans:** 4 plans
+
+Plans:
+- [ ] 03-01-PLAN.md — Create IVR handler component with audio playback capabilities
+- [ ] 03-02-PLAN.md — Integrate IVR functionality with API Call Trigger module
+- [ ] 03-03-PLAN.md — Extend API and queue system for IVR parameters
+- [ ] 03-04-PLAN.md — Verify IVR functionality and create documentation
+
 **UI hint:** no
 
 ### Phase 4: Monitoring & Logging
