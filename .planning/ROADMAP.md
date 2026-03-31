@@ -44,6 +44,13 @@ Plans:
 3. Xử lý các trạng thái cuộc gọi: thành công, thất bại, bận, không nghe máy
 4. Logging đầy đủ thông tin cuộc gọi bao gồm timestamp, endpoint, status, duration
 
+**Plans:** 3 plans
+
+Plans:
+- [ ] 02-01-PLAN.md — Create API Call Trigger application module
+- [ ] 02-02-PLAN.md — Implement call state handling and logging
+- [ ] 02-03-PLAN.md — Add error handling and configuration
+
 **UI hint:** no
 
 ### Phase 3: IVR System

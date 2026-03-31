@@ -70,18 +70,18 @@
 | API-02 | Phase 1 | Pending |
 | API-03 | Phase 1 | Pending |
 | API-04 | Phase 1 | Pending |
-| CALL-01 | Phase 2 | Pending |
-| CALL-02 | Phase 2 | Pending |
-| CALL-03 | Phase 2 | Pending |
-| CALL-04 | Phase 2 | Pending |
+| CALL-01 | Phase 2 | In Progress |
+| CALL-02 | Phase 2 | In Progress |
+| CALL-03 | Phase 2 | In Progress |
+| CALL-04 | Phase 2 | In Progress |
 | IVR-01 | Phase 3 | Pending |
 | IVR-02 | Phase 3 | Pending |
 | IVR-03 | Phase 3 | Pending |
 | IVR-04 | Phase 3 | Pending |
-| SEMS-01 | Phase 2 | Pending |
+| SEMS-01 | Phase 2 | In Progress |
 | SEMS-02 | Phase 3 | Pending |
-| SEMS-03 | Phase 2 | Pending |
-| SEMS-04 | Phase 2 | Pending |
+| SEMS-03 | Phase 2 | In Progress |
+| SEMS-04 | Phase 2 | In Progress |
 | MON-01 | Phase 4 | Pending |
 | MON-02 | Phase 4 | Pending |
 | MON-03 | Phase 4 | Pending |
