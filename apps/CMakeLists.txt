@@ -72,7 +72,6 @@ if(Python3_FOUND)
   sems_add_app_module(ivr)
   sems_add_app_module(mailbox)
   sems_add_app_module(pin_collect)
-  sems_add_app_module(api_layer)
   sems_add_app_module(api_call_trigger)
 
   if(SIP_FOUND)

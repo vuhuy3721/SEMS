@@ -97,7 +97,7 @@ int IVRHandler::loadAudioFile(const string& file_path)
     return 0;
 }
 
-int IVRHandler::playAudio(AmB2BCallerSession* session)
+int IVRHandler::playAudio(AmSession* session)
 {
     if (!session) {
         ERROR("[%s] Invalid session pointer\n", IVR_MOD_NAME);
@@ -131,7 +131,7 @@ string IVRHandler::getDefaultAudioFile()
     return defaultAudioPath;
 }
 
-int IVRHandler::playAudioWithFallback(AmB2BCallerSession* session, const string& requested_file)
+int IVRHandler::playAudioWithFallback(AmSession* session, const string& requested_file)
 {
     if (!session) {
         ERROR("[%s] Invalid session pointer\n", IVR_MOD_NAME);

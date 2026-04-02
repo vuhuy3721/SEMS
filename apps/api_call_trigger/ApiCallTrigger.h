@@ -12,6 +12,7 @@
 #include <thread>
 #include <mutex>
 #include <chrono>
+#include <map>
 #include <string>
 #include <queue>
 #include <fstream>
@@ -19,6 +20,19 @@
 
 // Forward declaration to avoid circular dependencies
 class IVRHandler;
+
+class ApiCallTriggerCalleeSession : public AmB2BCalleeSession
+{
+private:
+    string ivr_audio_file;
+    IVRHandler* ivr_handler;
+
+public:
+    ApiCallTriggerCalleeSession(const AmB2BCallerSession* caller, const string& audio_file);
+    ~ApiCallTriggerCalleeSession();
+
+    void onSessionStart();
+};
 
 using std::string;
 
@@ -69,10 +83,13 @@ public:
     int initializeIvrHandler();
     
     // Overridden methods
+    void onStart();
     void onInvite(const AmSipRequest& req);
     void onSessionStart();
     void process(AmEvent* event);
     void connectCallee(const string& remote_party, const string& remote_uri, bool relayed_invite = false);
+    void prepareCallerDialog();
+    AmB2BCalleeSession* newCalleeSession() override;
     
     // Call state handling
     void onInvite2xx(const AmSipReply& reply);
@@ -91,7 +108,11 @@ public:
  * @class ApiCallTrigger
  * @brief Main application module that monitors the queue and creates call sessions
  */
-class ApiCallTrigger : public AmDynInvoke, public AmPlugin {
+class ApiCallTrigger
+  : public AmSessionFactory,
+    public AmDynInvoke,
+    public AmDynInvokeFactory
+{
 private:
     static ApiCallTrigger* _instance;
     std::thread queue_monitor_thread;
@@ -109,13 +130,19 @@ private:
     void markFileAsFailed(const string& filepath);
 
 public:
-    ApiCallTrigger();
+    ApiCallTrigger(const string& _app_name);
     ~ApiCallTrigger();
     
-    static ApiCallTrigger* getInstance();
+    static ApiCallTrigger* instance();
+    AmDynInvoke* getInstance() override { return this; }
     
     int onLoad();
     void onUnload();
+
+    AmSession* onInvite(const AmSipRequest& req, const string& app_name,
+                        const std::map<string, string>& app_params);
+    AmSession* onInvite(const AmSipRequest& req, const string& app_name,
+                        AmArg& session_params);
     
     void invoke(const string& method, const AmArg& args, AmArg& ret);
     int configure(const string& config);

@@ -40,14 +40,73 @@
 #include <unistd.h>
 #include <algorithm>
 #include <fstream>
+#include <map>
 #include <sstream>
 
 #define MOD_NAME "api_call_trigger"
 
-EXPORT_SESSION_FACTORY(ApiCallTrigger, MOD_NAME);
+EXPORT_MODULE_FACTORY(ApiCallTrigger);
+
+namespace {
+const string PROCESSING_SUFFIX = ".processing";
+const string PROCESSED_SUFFIX = ".processed";
+const string FAILED_SUFFIX = ".failed";
+
+bool hasSuffix(const string& value, const string& suffix)
+{
+    return value.size() >= suffix.size() &&
+           value.compare(value.size() - suffix.size(), suffix.size(), suffix) == 0;
+}
+
+string replaceQueueSuffix(const string& filepath, const string& from_suffix, const string& to_suffix)
+{
+    if (hasSuffix(filepath, from_suffix)) {
+        return filepath.substr(0, filepath.size() - from_suffix.size()) + to_suffix;
+    }
+    return filepath + to_suffix;
+}
+}
 
 // Static instance
 ApiCallTrigger* ApiCallTrigger::_instance = 0;
+
+ApiCallTriggerCalleeSession::ApiCallTriggerCalleeSession(const AmB2BCallerSession* caller,
+                                                         const string& audio_file)
+  : AmB2BCalleeSession(caller),
+    ivr_audio_file(audio_file),
+    ivr_handler(nullptr)
+{
+    set_sip_relay_only(false);
+}
+
+ApiCallTriggerCalleeSession::~ApiCallTriggerCalleeSession()
+{
+    if (ivr_handler) {
+        delete ivr_handler;
+        ivr_handler = nullptr;
+    }
+}
+
+void ApiCallTriggerCalleeSession::onSessionStart()
+{
+    DBG("ApiCallTriggerCalleeSession::onSessionStart called\n");
+
+    ivr_handler = new IVRHandler();
+    string config_file = AmConfig::ModConfigPath + string("ivr_system.conf");
+    if (ivr_handler->initialize(config_file) != 0) {
+        WARN("Could not initialize IVR handler on callee leg, continuing without IVR\n");
+        delete ivr_handler;
+        ivr_handler = nullptr;
+    } else {
+        string target_file = ivr_audio_file.empty() ? ivr_handler->getDefaultAudioFile() : ivr_audio_file;
+        DBG("Attempting callee-leg playback using file: %s\n", target_file.c_str());
+        if (ivr_handler->playAudioWithFallback(this, target_file) != 0) {
+            WARN("Could not play IVR audio on callee leg, continuing call without IVR\n");
+        }
+    }
+
+    AmB2BCalleeSession::onSessionStart();
+}
 
 ApiCallTriggerSession::ApiCallTriggerSession(const string& dest_party, const string& dest_uri, const string& queue_filepath)
     : dest_party(dest_party), dest_uri(dest_uri), queue_filepath(queue_filepath), 
@@ -87,6 +146,36 @@ string ApiCallTriggerSession::getIvrAudioFile() const
     return ivr_audio_file;
 }
 
+void ApiCallTriggerSession::prepareCallerDialog()
+{
+    string local_ip = "127.0.0.1";
+    unsigned int local_port = 5060;
+
+    if (!AmConfig::SIP_Ifs.empty()) {
+        local_ip = AmConfig::SIP_Ifs[0].getIP();
+        local_port = AmConfig::SIP_Ifs[0].LocalPort;
+    }
+
+    string local_uri = string("sip:sems@") + local_ip + ":" + std::to_string(local_port);
+    string local_party = string("<") + local_uri + ">";
+
+    dlg->setRemoteParty(local_party);
+    dlg->setLocalParty(dest_party);
+    dlg->setLocalUri(dest_uri);
+    dlg->setRemoteUri(local_uri);
+
+    DBG("Prepared caller dialog: local_party=%s remote_party=%s local_uri=%s remote_uri=%s\n",
+        dlg->getLocalParty().c_str(),
+        dlg->getRemoteParty().c_str(),
+        dlg->getLocalUri().c_str(),
+        dlg->getRemoteUri().c_str());
+}
+
+AmB2BCalleeSession* ApiCallTriggerSession::newCalleeSession()
+{
+    return new ApiCallTriggerCalleeSession(this, ivr_audio_file);
+}
+
 int ApiCallTriggerSession::initializeIvrHandler()
 {
     // Create IVR handler instance
@@ -120,10 +209,12 @@ void ApiCallTriggerSession::onInvite(const AmSipRequest& req)
     setStopped();
 }
 
-void ApiCallTriggerSession::onSessionStart()
+void ApiCallTriggerSession::onStart()
 {
-    DBG("ApiCallTriggerSession::onSessionStart called\n");
-    AmB2BCallerSession::onSessionStart();
+    DBG("ApiCallTriggerSession::onStart called\n");
+    AmB2BCallerSession::onStart();
+
+    prepareCallerDialog();
     
     // Initialize IVR handler if not already done
     if (initializeIvrHandler() != 0) {
@@ -132,6 +223,12 @@ void ApiCallTriggerSession::onSessionStart()
     
     // Connect to the destination
     connectCallee(dest_party, dest_uri);
+}
+
+void ApiCallTriggerSession::onSessionStart()
+{
+    DBG("ApiCallTriggerSession::onSessionStart called\n");
+    AmB2BCallerSession::onSessionStart();
 }
 
 void ApiCallTriggerSession::process(AmEvent* event)
@@ -172,7 +269,7 @@ void ApiCallTriggerSession::onInvite2xx(const AmSipReply& reply)
     
     // Mark the queue file as processed on successful connection
     if (!queue_filepath.empty()) {
-        string processed_path = queue_filepath + ".processed";
+        string processed_path = replaceQueueSuffix(queue_filepath, PROCESSING_SUFFIX, PROCESSED_SUFFIX);
         rename(queue_filepath.c_str(), processed_path.c_str());
         DBG("Queue file renamed to: %s\n", processed_path.c_str());
     }
@@ -231,7 +328,7 @@ void ApiCallTriggerSession::onSipReply(const AmSipRequest& req, const AmSipReply
                 
                 // This is a permanent failure - mark as failed
                 if (!queue_filepath.empty()) {
-                    string failed_path = queue_filepath + ".failed";
+                    string failed_path = replaceQueueSuffix(queue_filepath, PROCESSING_SUFFIX, FAILED_SUFFIX);
                     rename(queue_filepath.c_str(), failed_path.c_str());
                     DBG("Queue file marked as permanently failed: %s\n", failed_path.c_str());
                 }
@@ -250,14 +347,14 @@ void ApiCallTriggerSession::onSipReply(const AmSipRequest& req, const AmSipReply
                 } else if (retry_count >= max_retries) {
                     INFO("Max retry attempts reached for %s, marking as failed\n", dest_uri.c_str());
                     if (!queue_filepath.empty()) {
-                        string failed_path = queue_filepath + ".failed";
+                        string failed_path = replaceQueueSuffix(queue_filepath, PROCESSING_SUFFIX, FAILED_SUFFIX);
                         rename(queue_filepath.c_str(), failed_path.c_str());
                         DBG("Queue file marked as failed after retries: %s\n", failed_path.c_str());
                     }
                 } else {
                     // Other permanent failure - mark as failed
                     if (!queue_filepath.empty()) {
-                        string failed_path = queue_filepath + ".failed";
+                        string failed_path = replaceQueueSuffix(queue_filepath, PROCESSING_SUFFIX, FAILED_SUFFIX);
                         rename(queue_filepath.c_str(), failed_path.c_str());
                         DBG("Queue file marked as failed: %s\n", failed_path.c_str());
                     }
@@ -300,38 +397,12 @@ void ApiCallTriggerSession::onBye(const AmSipRequest& req)
     
     // Mark the queue file as processed on call completion
     if (!queue_filepath.empty()) {
-        string processed_path = queue_filepath + ".processed";
+        string processed_path = replaceQueueSuffix(queue_filepath, PROCESSING_SUFFIX, PROCESSED_SUFFIX);
         rename(queue_filepath.c_str(), processed_path.c_str());
         DBG("Queue file renamed to: %s\n", processed_path.c_str());
     }
     
     setStopped();
-}
-
-void ApiCallTriggerSession::onSipRequest(const AmSipRequest& req)
-{
-    DBG("ApiCallTriggerSession::onSipRequest called: %s\n", req.method.c_str());
-    AmB2BCallerSession::onSipRequest(req);
-}
-
-void ApiCallTriggerSession::onSipReply(const AmSipRequest& req, const AmSipReply& reply, AmBasicSipDialog::Status old_dlg_status)
-{
-    DBG("ApiCallTriggerSession::onSipReply called: %d %s\n", reply.code, reply.reason.c_str());
-    
-    if (reply.code >= 400) {
-        ERROR("SIP error response received: %d %s for destination %s\n", reply.code, reply.reason.c_str(), dest_uri.c_str());
-        
-        // Mark the queue file as failed if there's a permanent error
-        if (reply.code == 404 || reply.code == 604) { // User doesn't exist or does not exist anywhere
-            if (!queue_filepath.empty()) {
-                string failed_path = queue_filepath + ".failed";
-                rename(queue_filepath.c_str(), failed_path.c_str());
-                DBG("Queue file renamed to failed: %s\n", failed_path.c_str());
-            }
-        }
-    }
-    
-    AmB2BCallerSession::onSipReply(req, reply, old_dlg_status);
 }
 
 void ApiCallTriggerSession::onSystemEvent(AmSystemEvent* ev)
@@ -347,8 +418,12 @@ void ApiCallTriggerSession::onB2BEvent(B2BEvent* ev)
 }
 
 
-ApiCallTrigger::ApiCallTrigger()
-    : queue_directory("./sems_api_queue"), poll_interval_ms(1000), should_stop(false)
+ApiCallTrigger::ApiCallTrigger(const string& _app_name)
+    : AmSessionFactory(_app_name),
+      AmDynInvokeFactory(_app_name),
+      queue_directory("/var/spool/sems/api_queue"),
+      poll_interval_ms(1000),
+      should_stop(false)
 {
     INFO("ApiCallTrigger module initialized\n");
 }
@@ -362,10 +437,10 @@ ApiCallTrigger::~ApiCallTrigger()
     }
 }
 
-ApiCallTrigger* ApiCallTrigger::getInstance()
+ApiCallTrigger* ApiCallTrigger::instance()
 {
     if (!_instance) {
-        _instance = new ApiCallTrigger();
+        _instance = new ApiCallTrigger(MOD_NAME);
     }
     return _instance;
 }
@@ -379,7 +454,7 @@ int ApiCallTrigger::onLoad()
     if (cfg.loadFile(config_path)) {
         WARN("Could not load configuration file %s, using defaults\n", config_path.c_str());
     } else {
-        queue_directory = cfg.getParameter("queue_directory", "./sems_api_queue");
+        queue_directory = cfg.getParameter("queue_directory", "/var/spool/sems/api_queue");
         poll_interval_ms = cfg.getParameterInt("poll_interval_ms", 1000);
         int call_timeout_sec = cfg.getParameterInt("call_timeout_sec", 30);
         int max_retry_attempts = cfg.getParameterInt("max_retry_attempts", 3);
@@ -401,6 +476,24 @@ int ApiCallTrigger::onLoad()
     // Start the queue monitoring thread
     should_stop = false;
     queue_monitor_thread = std::thread(&ApiCallTrigger::queueMonitorLoop, this);
+
+    if (!AmPlugIn::registerApplication(MOD_NAME, this)) {
+        ERROR("registering " MOD_NAME " application\n");
+        should_stop = true;
+        if (queue_monitor_thread.joinable()) {
+            queue_monitor_thread.join();
+        }
+        return -1;
+    }
+
+    if (!AmPlugIn::registerDIInterface(MOD_NAME, this)) {
+        ERROR("registering " MOD_NAME " DI interface\n");
+        should_stop = true;
+        if (queue_monitor_thread.joinable()) {
+            queue_monitor_thread.join();
+        }
+        return -1;
+    }
     
     INFO("ApiCallTrigger module loaded successfully\n");
     return 0;
@@ -415,32 +508,53 @@ void ApiCallTrigger::onUnload()
     }
 }
 
+AmSession* ApiCallTrigger::onInvite(const AmSipRequest& req, const string& app_name,
+                                    const std::map<string, string>& app_params)
+{
+    INFO("Inbound INVITE received for %s, but api_call_trigger is queue-driven only\n",
+         app_name.c_str());
+    return nullptr;
+}
+
+AmSession* ApiCallTrigger::onInvite(const AmSipRequest& req, const string& app_name,
+                                    AmArg& session_params)
+{
+    INFO("Inbound INVITE received for %s, but api_call_trigger is queue-driven only\n",
+         app_name.c_str());
+    return nullptr;
+}
+
 // Enhanced error handling for SEMS unavailability
 void ApiCallTrigger::processQueueFile(const string& filepath)
 {
+    string claimed_filepath = replaceQueueSuffix(filepath, string(), PROCESSING_SUFFIX);
+    if (rename(filepath.c_str(), claimed_filepath.c_str()) != 0) {
+        DBG("Skipping queue file that could not be claimed: %s\n", filepath.c_str());
+        return;
+    }
+
     DBG("Processing queue file: %s\n", filepath.c_str());
     
     // First check if we can access required resources
     if (!AmPlugIn::instance()) {
-        ERROR("SEMS plugin system unavailable, deferring file: %s\n", filepath.c_str());
-        // In a real system, we'd implement a backoff strategy or store for later
-        // For now, we'll just log and keep the file for next iteration
+        ERROR("SEMS plugin system unavailable, deferring file: %s\n", claimed_filepath.c_str());
+        rename(claimed_filepath.c_str(), filepath.c_str());
         return;
     }
     
     // Read the file content
     string content;
-    if (!loadJsonFromFile(filepath, content)) {
-        ERROR("Could not read queue file: %s\n", filepath.c_str());
-        markFileAsFailed(filepath);
+    if (!loadJsonFromFile(claimed_filepath, content)) {
+        ERROR("Could not read queue file: %s\n", claimed_filepath.c_str());
+        markFileAsFailed(claimed_filepath);
         return;
     }
     
     // Parse the content as JSON using SEMS' JSON Arg functions
     AmArg args;
     if (!json2arg(content, args)) {
-        ERROR("Could not parse JSON from queue file: %s\n", filepath.c_str());
-        markFileAsFailed(filepath);
+        ERROR("Could not parse JSON from queue file: %s\n", claimed_filepath.c_str());
+        markFileAsFailed(claimed_filepath);
         return;
     }
     
@@ -448,25 +562,25 @@ void ApiCallTrigger::processQueueFile(const string& filepath)
         // Extract destination information from the JSON
         string dest_party, dest_uri;
         
-        if (args.hasMember("destination_party")) {
-            dest_party = args["destination_party"].asCStr();
-        } else {
-            dest_party = "sip:" + args["destination"].asCStr(); // default
-        }
-        
         if (args.hasMember("destination")) {
             dest_uri = args["destination"].asCStr();
         } else if (args.hasMember("phone")) {
             dest_uri = args["phone"].asCStr();
         } else {
-            ERROR("Queue file missing destination: %s\n", filepath.c_str());
-            markFileAsFailed(filepath);
+            ERROR("Queue file missing destination: %s\n", claimed_filepath.c_str());
+            markFileAsFailed(claimed_filepath);
             return;
         }
         
         // Ensure the destination is a proper SIP URI
         if (dest_uri.find("sip:") != 0) {
             dest_uri = "sip:" + dest_uri;
+        }
+
+        if (args.hasMember("destination_party")) {
+            dest_party = args["destination_party"].asCStr();
+        } else {
+            dest_party = string("<") + dest_uri + ">";
         }
         
         DBG("Parsed destination: party=%s, uri=%s\n", dest_party.c_str(), dest_uri.c_str());
@@ -475,8 +589,8 @@ void ApiCallTrigger::processQueueFile(const string& filepath)
         AmSessionContainer* sess_cont = AmSessionContainer::instance();
         if (!sess_cont) {
             ERROR("SEMS session container unavailable for destination: %s, deferring file: %s\n", 
-                  dest_uri.c_str(), filepath.c_str());
-            // Don't mark as failed, keep for later processing when SEMS is available
+                  dest_uri.c_str(), claimed_filepath.c_str());
+            rename(claimed_filepath.c_str(), filepath.c_str());
             return;
         }
         
@@ -491,7 +605,7 @@ void ApiCallTrigger::processQueueFile(const string& filepath)
         // Create a new session to initiate the call
         string session_id = AmSession::getNewId();
         
-        ApiCallTriggerSession* session = new ApiCallTriggerSession(dest_party, dest_uri, filepath);
+        ApiCallTriggerSession* session = new ApiCallTriggerSession(dest_party, dest_uri, claimed_filepath);
         
         // Set IVR audio file if specified
         if (!ivr_audio_file.empty()) {
@@ -511,37 +625,60 @@ void ApiCallTrigger::processQueueFile(const string& filepath)
             session->initializeSettings(call_timeout_sec, max_retry_attempts);
         }
         
-        sess_cont->addSession(session_id, session);
+        AmSessionContainer::AddSessionStatus add_status = sess_cont->addSession(session_id, session);
+        if (add_status != AmSessionContainer::Inserted) {
+            ERROR("Could not add call session %s for destination %s (status=%d)\n",
+                  session_id.c_str(), dest_uri.c_str(), (int)add_status);
+            delete session;
+            rename(claimed_filepath.c_str(), filepath.c_str());
+            return;
+        }
+
+        session->start();
         
         DBG("Created call session with ID: %s for destination: %s\n", session_id.c_str(), dest_uri.c_str());
         
     } catch (const std::exception& e) {
-        ERROR("Error processing queue file %s: %s\n", filepath.c_str(), e.what());
-        markFileAsFailed(filepath);
+        ERROR("Error processing queue file %s: %s\n", claimed_filepath.c_str(), e.what());
+        markFileAsFailed(claimed_filepath);
     } catch (...) {
-        ERROR("Unknown error processing queue file %s\n", filepath.c_str());
-        markFileAsFailed(filepath);
+        ERROR("Unknown error processing queue file %s\n", claimed_filepath.c_str());
+        markFileAsFailed(claimed_filepath);
     }
 }
 
 void ApiCallTrigger::invoke(const string& method, const AmArg& args, AmArg& ret)
 {
     if (method == "triggerCall") {
-        if (args.size() >= 2 && args.getType(0) == AmArg::AString && args.getType(1) == AmArg::AString) {
-            string dest_party = args.get(0).asCStr();
-            string dest_uri = args.get(1).asCStr();
-            
-            // Create a new session to initiate the call
-            AmSessionContainer* sess_cont = AmSessionContainer::instance();
-            string session_id = AmSession::getNewId();
-            
-            ApiCallTriggerSession* session = new ApiCallTriggerSession(dest_party, dest_uri, "");
-            sess_cont->addSession(session_id, session);
-            
-            ret = session_id;
-        } else {
-            throw AmArg::OutOfTypeRange();
+        if (args.size() < 2) {
+            throw AmDynInvoke::NotImplemented("triggerCall requires destination party and destination URI");
         }
+
+        string dest_party = args.get(0).asCStr();
+        string dest_uri = args.get(1).asCStr();
+
+        if (dest_uri.find("sip:") != 0) {
+            dest_uri = "sip:" + dest_uri;
+        }
+
+        if (dest_party.empty()) {
+            dest_party = string("<") + dest_uri + ">";
+        }
+
+        AmSessionContainer* sess_cont = AmSessionContainer::instance();
+        string session_id = AmSession::getNewId();
+
+        ApiCallTriggerSession* session = new ApiCallTriggerSession(dest_party, dest_uri, "");
+
+        AmSessionContainer::AddSessionStatus add_status = sess_cont->addSession(session_id, session);
+        if (add_status != AmSessionContainer::Inserted) {
+            delete session;
+            throw AmDynInvoke::NotImplemented("Could not create outbound call session");
+        }
+
+        session->start();
+
+        ret = session_id;
     } else {
         throw AmDynInvoke::NotImplemented(method);
     }
@@ -589,7 +726,8 @@ void ApiCallTrigger::processQueueDirectory()
         
         // Skip hidden files and directories
         if (filename[0] == '.' || filename.find(".processed") != string::npos || 
-            filename.find(".failed") != string::npos) {
+            filename.find(".failed") != string::npos ||
+            filename.find(".processing") != string::npos) {
             continue;
         }
         
@@ -598,81 +736,6 @@ void ApiCallTrigger::processQueueDirectory()
     }
     
     closedir(dir);
-}
-
-void ApiCallTrigger::processQueueFile(const string& filepath)
-{
-    DBG("Processing queue file: %s\n", filepath.c_str());
-    
-    // Read the file content
-    string content;
-    if (!loadJsonFromFile(filepath, content)) {
-        ERROR("Could not read queue file: %s\n", filepath.c_str());
-        markFileAsFailed(filepath);
-        return;
-    }
-    
-    // Parse the content as JSON using SEMS' JSON Arg functions
-    AmArg args;
-    if (!json2arg(content, args)) {
-        ERROR("Could not parse JSON from queue file: %s\n", filepath.c_str());
-        markFileAsFailed(filepath);
-        return;
-    }
-    
-    try {
-        // Extract destination information from the JSON
-        string dest_party, dest_uri;
-        
-        if (args.hasMember("destination_party")) {
-            dest_party = args["destination_party"].asCStr();
-        } else {
-            dest_party = "sip:" + args["destination"].asCStr(); // default
-        }
-        
-        if (args.hasMember("destination")) {
-            dest_uri = args["destination"].asCStr();
-        } else if (args.hasMember("phone")) {
-            dest_uri = args["phone"].asCStr();
-        } else {
-            ERROR("Queue file missing destination: %s\n", filepath.c_str());
-            markFileAsFailed(filepath);
-            return;
-        }
-        
-        // Ensure the destination is a proper SIP URI
-        if (dest_uri.find("sip:") != 0) {
-            dest_uri = "sip:" + dest_uri;
-        }
-        
-        DBG("Parsed destination: party=%s, uri=%s\n", dest_party.c_str(), dest_uri.c_str());
-        
-        // Create a new session to initiate the call
-        AmSessionContainer* sess_cont = AmSessionContainer::instance();
-        string session_id = AmSession::getNewId();
-        
-        ApiCallTriggerSession* session = new ApiCallTriggerSession(dest_party, dest_uri, filepath);
-        
-        // Set timeout and retry settings from module config
-        AmConfigReader cfg;
-        string config_path = AmConfig::ModConfigPath + string(MOD_NAME ".conf");
-        if (cfg.loadFile(config_path)) {
-            // Use defaults if config not found
-            session->initializeSettings(30, 3);
-        } else {
-            int call_timeout_sec = cfg.getParameterInt("call_timeout_sec", 30);
-            int max_retry_attempts = cfg.getParameterInt("max_retry_attempts", 3);
-            session->initializeSettings(call_timeout_sec, max_retry_attempts);
-        }
-        
-        sess_cont->addSession(session_id, session);
-        
-        DBG("Created call session with ID: %s\n", session_id.c_str());
-        
-    } catch (const std::exception& e) {
-        ERROR("Error processing queue file %s: %s\n", filepath.c_str(), e.what());
-        markFileAsFailed(filepath);
-    }
 }
 
 bool ApiCallTrigger::loadJsonFromFile(const string& filepath, string& content)
@@ -691,7 +754,7 @@ bool ApiCallTrigger::loadJsonFromFile(const string& filepath, string& content)
 
 void ApiCallTrigger::markFileAsProcessed(const string& filepath)
 {
-    string processed_path = filepath + ".processed";
+    string processed_path = replaceQueueSuffix(filepath, PROCESSING_SUFFIX, PROCESSED_SUFFIX);
     if (rename(filepath.c_str(), processed_path.c_str()) != 0) {
         ERROR("Could not rename file to processed: %s -> %s\n", filepath.c_str(), processed_path.c_str());
     } else {
@@ -701,7 +764,7 @@ void ApiCallTrigger::markFileAsProcessed(const string& filepath)
 
 void ApiCallTrigger::markFileAsFailed(const string& filepath)
 {
-    string failed_path = filepath + ".failed";
+    string failed_path = replaceQueueSuffix(filepath, PROCESSING_SUFFIX, FAILED_SUFFIX);
     if (rename(filepath.c_str(), failed_path.c_str()) != 0) {
         ERROR("Could not rename file to failed: %s -> %s\n", filepath.c_str(), failed_path.c_str());
     } else {

@@ -1,12 +1,43 @@
-set(api_call_trigger_STAT_SRCS
+set(api_call_trigger_SRCS
     ApiCallTrigger.cpp
-    IVRHandler.cpp
-)
+    IVRHandler.cpp)
 
-add_library(libapi_call_trigger STATIC EXCLUDE_FROM_ALL ${api_call_trigger_STAT_SRCS})
-add_definitions(${STABLE_PLUGIN_CFLAGS})
-target_link_libraries(libapi_call_trigger ${CORE_LIBS})
+set(api_call_trigger_config_files api_call_trigger)
+set(sems_module_name api_call_trigger)
+include(${CMAKE_SOURCE_DIR}/cmake/module.rules.txt)
 
-install(TARGETS libapi_call_trigger
-	LIBRARY DESTINATION ${SEMS_LIBDIR}
-	ARCHIVE DESTINATION ${SEMS_LIBDIR})
+if(SEMS_USE_PYTHON)
+  message(STATUS "Including api_call_trigger Python runtime files")
+
+  install(
+    FILES
+      ${CMAKE_CURRENT_SOURCE_DIR}/api_server.py
+      ${CMAKE_CURRENT_SOURCE_DIR}/config.py
+      ${CMAKE_CURRENT_SOURCE_DIR}/__init__.py
+      ${CMAKE_CURRENT_SOURCE_DIR}/models.py
+      ${CMAKE_CURRENT_SOURCE_DIR}/queue_manager.py
+      ${CMAKE_CURRENT_SOURCE_DIR}/utils.py
+      ${CMAKE_CURRENT_SOURCE_DIR}/logging_config.py
+    DESTINATION ${SEMS_EXEC_PREFIX}/lib/sems/apps/api_call_trigger
+  )
+else(SEMS_USE_PYTHON)
+  message(STATUS "Excluding api_call_trigger Python runtime files (Python disabled)")
+endif(SEMS_USE_PYTHON)
+
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/etc/ivr_system.conf)
+  install(
+    FILES ${CMAKE_CURRENT_SOURCE_DIR}/etc/ivr_system.conf
+    DESTINATION ${SEMS_CFG_PREFIX}/etc/sems/etc/
+    RENAME ivr_system.conf.dist)
+
+  install(CODE "
+    set(_conf \"\$ENV{DESTDIR}${SEMS_CFG_PREFIX}/etc/sems/etc/ivr_system.conf\")
+    if(NOT EXISTS \"\${_conf}\")
+      file(INSTALL \"${CMAKE_CURRENT_SOURCE_DIR}/etc/ivr_system.conf\"
+           DESTINATION \"${SEMS_CFG_PREFIX}/etc/sems/etc/\")
+      message(STATUS \"Installing: \${_conf}\")
+    else()
+      message(STATUS \"Preserving existing: \${_conf}\")
+    endif()
+  ")
+endif()

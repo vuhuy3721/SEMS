@@ -56,7 +56,7 @@ public:
      * @param session The session to play audio in
      * @return 0 on success, negative value on error
      */
-    int playAudio(AmB2BCallerSession* session);
+    int playAudio(AmSession* session);
     
     /**
      * Check if audio file exists
@@ -77,7 +77,7 @@ public:
      * @param requested_file The requested audio file
      * @return 0 on success, negative value on error
      */
-    int playAudioWithFallback(AmB2BCallerSession* session, const string& requested_file);
+    int playAudioWithFallback(AmSession* session, const string& requested_file);
     
     /**
      * Set the default audio file path

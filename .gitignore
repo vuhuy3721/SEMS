@@ -42,3 +42,12 @@ apps/monitoring/tools/Cargo.lock
 .opencode/
 .venv/
 sems_api_queue/
+build_test/
+build_user/
+install_check/usr/
+runtime/*.log
+runtime/audio/
+runtime/etc/
+runtime/plug-in/
+runtime/sems.conf
+runtime/run_api_server.py
